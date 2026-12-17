@@ -253,8 +253,6 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 
 .page { max-width: 1040px; }
 @media (min-width: 1200px) { .page { margin-left: max(22px, calc((100vw - 1040px) / 2)); } }
-.spine { background: linear-gradient(90deg, #6d0c15, #a31621 45%, #8a111b 70%, #6d0c15); }
-.spine::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 3px; background: repeating-linear-gradient(to bottom, transparent 0 18px, rgba(0,0,0,.25) 18px 20px); }
 
 .masthead { border-bottom: none; padding-bottom: 22px; }
 .masthead::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); }
@@ -446,6 +444,41 @@ button, .check, .preset, .accent { touch-action: manipulation; -webkit-tap-highl
   .accent { min-width: 36px; }
   .drill { padding: 16px 12px; }
 }
+/* ---- final polish ---- */
+/* root cause of the misaligned Quitter: ".drill > *" made it position:relative */
+.drill > .focus-exit { position: absolute; }
+body.focus .drill > .focus-exit {
+  display: inline-flex; align-items: center; gap: 8px; top: 18px; right: 20px; padding: 7px 14px 7px 12px;
+  font-size: .85rem; letter-spacing: .02em; color: var(--ink-soft); background: var(--paper);
+  border: 1px solid var(--rule); border-radius: 999px; box-shadow: 0 1px 0 var(--card-hi) inset, 0 1px 2px rgba(0,0,0,.1);
+  transition: color .15s, border-color .15s, transform .08s;
+}
+body.focus .drill > .focus-exit:active { transform: translateY(1px); }
+.focus-exit .x { font-size: .75em; opacity: .75; }
+.focus-exit .kbd { display: inline-block; margin-left: 2px; padding: 0 6px; font-size: .68rem; line-height: 1.5; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; background: var(--card); }
+body.focus .drill__rubric { padding-right: 0; }
+
+.drill { border-radius: 6px; }
+.drill__tense::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; vertical-align: .08em; }
+.drill__meta { padding-bottom: 14px; margin-bottom: 20px; border-bottom: 1px dotted var(--rule); }
+body.focus .drill__meta { padding-bottom: 20px; margin-bottom: 30px; }
+.accent { box-shadow: 0 1px 0 var(--rule); }
+.score { padding: 4px 12px; border: 1px solid var(--rule); border-radius: 999px; background: color-mix(in srgb, var(--paper) 55%, transparent); }
+h2.side__heading::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 9px 1px 0; background: var(--red); transform: rotate(45deg); }
+.feedback { border-radius: 0 4px 4px 0; }
+body.focus .page { padding-top: 8vh; }
+body.focus .drill { box-shadow: 0 1px 0 var(--card-hi) inset, 0 2px 4px rgba(0,0,0,.1), 0 24px 60px rgba(0,0,0,.22); }
+@media (max-width: 760px) {
+  .focus-exit .kbd { display: none; }
+  body.focus .drill > .focus-exit { top: 10px; right: 10px; padding: 8px 14px 8px 12px; }
+  body.focus .page { padding-top: calc(12px + env(safe-area-inset-top)); }
+  .drill__meta { margin-bottom: 14px; }
+  body.focus .drill__meta { padding-bottom: 14px; margin-bottom: 20px; }
+  .score { padding: 3px 10px; }
+}
+.drill__input.is-copy::placeholder { color: var(--red); opacity: .75; font-style: italic; }
+.drill__input.is-copy { border-bottom-style: dashed; }
+.drill__input.is-copy.is-correct { border-bottom-style: solid; border-bottom-color: var(--green); }
 </style>
 </head>
 <body>
@@ -508,7 +541,7 @@ button, .check, .preset, .accent { touch-action: manipulation; -webkit-tap-highl
     </aside>
 
     <section class="drill" id="drill">
-      <button type="button" class="focus-exit" id="focus-exit">Quitter<span class="kbd"> (Échap)</span></button>
+      <button type="button" class="focus-exit" id="focus-exit"><span class="x" aria-hidden="true">✕</span>Quitter<kbd class="kbd">Échap</kbd></button>
       <div class="drill__rubric">
         <span class="drill__tags">
           <span class="drill__tense" id="q-tense">—</span>
@@ -536,11 +569,6 @@ button, .check, .preset, .accent { touch-action: manipulation; -webkit-tap-highl
       <div class="feedback" id="feedback" hidden aria-live="polite">
         <p class="feedback__verdict" id="feedback-verdict"></p>
         <p class="feedback__note" id="feedback-note" hidden>Marquée à revoir : cette question reviendra dans quelques questions, jusqu'à ce que vous la réussissiez.</p>
-        <div class="copyout" id="copyout" hidden>
-          <label class="copyout__label" for="copyout-input">Recopiez la bonne réponse pour continuer</label>
-          <input type="text" id="copyout-input" class="drill__input copyout__input" placeholder="…" lang="fr"
-                 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-        </div>
         <div id="paradigm-wrap">
           <table class="paradigm"><tbody id="paradigm-body"></tbody></table>
           <p class="legend" id="legend">Les terminaisons sont en rouge.</p>
@@ -603,7 +631,7 @@ const VERBS = [{"r":1,"i":"être","g":"to be","k":"3","f":[["suis","es","est","s
     accents: $("accents"), skip: $("skip-btn"), wrap: $("paradigm-wrap"), legend: $("legend"), card: $("drill"),
     auto: $("auto-toggle"), installBtn: $("install-btn"), installNote: $("install-note"),
     feedback: $("feedback"), verdict: $("feedback-verdict"), note: $("feedback-note"),
-    copyout: $("copyout"), copyInput: $("copyout-input"), body: $("paradigm-body"), next: $("next-btn"),
+    body: $("paradigm-body"), next: $("next-btn"),
   };
 
   // ------------------------------------------------------------------ state
@@ -614,6 +642,7 @@ const VERBS = [{"r":1,"i":"être","g":"to be","k":"3","f":[["suis","es","est","s
   let storageOK = true;
   let current = null;
   let locked = false;
+  let copying = false;
   let lastKey = null;
   let lastInput = el.input;
   let sessionCorrect = 0, sessionTotal = 0;
@@ -818,9 +847,9 @@ const VERBS = [{"r":1,"i":"être","g":"to be","k":"3","f":[["suis","es","est","s
 
     el.feedback.hidden = true;
     el.note.hidden = true;
-    el.copyout.hidden = true;
-    el.copyInput.value = "";
-    el.copyInput.classList.remove("is-correct");
+    copying = false;
+    el.input.placeholder = "…";
+    el.input.classList.remove("is-copy", "is-correct");
     el.next.disabled = false;
     el.next.hidden = true;
     el.submit.hidden = false;
@@ -944,38 +973,61 @@ const VERBS = [{"r":1,"i":"être","g":"to be","k":"3","f":[["suis","es","est","s
   }
 
   // ----------------------------------------------------------------- feedback
-  function lockForm() {
+  function lockForm(keepInput) {
     locked = true;
-    el.input.disabled = true;
-    el.submit.disabled = true;
+    if (!keepInput) { el.input.disabled = true; el.submit.disabled = true; }  // a disabled default button would block Enter
     el.skip.disabled = true;
     el.submit.hidden = true;
     el.next.hidden = false;
   }
 
+  // After a wrong answer or "Je ne sais pas", the same text box is used to copy out the answer.
+  function startCopy() {
+    copying = true;
+    el.input.value = "";
+    el.input.placeholder = "Recopiez la bonne réponse";
+    el.input.classList.remove("is-correct");
+    el.input.classList.add("is-copy");
+    el.next.disabled = true;
+    lastInput = el.input;
+    if (!document.body.classList.contains("sheet-open")) el.input.focus();
+  }
+  function onCopyInput() {
+    if (!copying) return;
+    const ok = !!current && isCorrect(current, el.input.value);
+    el.input.classList.toggle("is-correct", ok);
+    el.next.disabled = !ok;
+  }
+
   function onSubmit(e) {
     e.preventDefault();
+    if (copying) {
+      if (current && isCorrect(current, el.input.value)) newQuestion();
+      else { el.card.classList.remove("shake"); void el.card.offsetWidth; el.card.classList.add("shake"); }
+      return;
+    }
     if (!current || locked) return;
     const ok = isCorrect(current, el.input.value);
-    lockForm();
+    lockForm(!ok);
     record(current.key, ok, false);
     el.feedback.hidden = false;
     el.feedback.dataset.state = ok ? "correct" : "incorrect";
     el.wrap.hidden = ok;
     el.verdict.textContent = ok
       ? "Correct."
-      : "Pas tout à fait — la bonne réponse est « " + current.parsed.disp.join(" / ") + " ».";
+      : "Pas tout à fait — la bonne réponse est « " + current.parsed.disp.join(" / ") + " ». Recopiez-la pour continuer.";
     if (!ok) renderParadigm(current);
     updateSession(ok);
-    el.next.focus();
+    if (ok) el.next.focus();
     if (ok) buzz(15);
-    else { buzz([40, 40, 40]); el.card.classList.remove("shake"); void el.card.offsetWidth; el.card.classList.add("shake"); }
+    else {
+      startCopy(); buzz([40, 40, 40]); el.card.classList.remove("shake"); void el.card.offsetWidth; el.card.classList.add("shake"); }
     if (ok && prefs.auto) autoTimer = setTimeout(newQuestion, 900);
   }
 
   function onSkip() {
     if (!current || locked) return;
-    lockForm();
+    lockForm(true);
     record(current.key, false, true);
     el.feedback.hidden = false;
     el.feedback.dataset.state = "revealed";
@@ -983,20 +1035,10 @@ const VERBS = [{"r":1,"i":"être","g":"to be","k":"3","f":[["suis","es","est","s
     el.note.hidden = false;
     el.wrap.hidden = false;
     renderParadigm(current);
-    el.copyout.hidden = false;
-    el.copyInput.value = "";
-    el.copyInput.classList.remove("is-correct");
-    el.next.disabled = true;
-    lastInput = el.copyInput;
     updateSession(false);
-    el.copyInput.focus();
+    startCopy();
   }
 
-  function onCopyInput() {
-    const ok = !!current && isCorrect(current, el.copyInput.value);
-    el.copyInput.classList.toggle("is-correct", ok);
-    el.next.disabled = !ok;
-  }
 
   // -------------------------------------------------------- accents and input
   function insertChar(ch) {
@@ -1067,7 +1109,7 @@ const VERBS = [{"r":1,"i":"être","g":"to be","k":"3","f":[["suis","es","est","s
     document.body.classList.remove("sheet-open");
     el.settingsBtn.setAttribute("aria-expanded", "false");
     window.scrollTo(0, 0);
-    if (!locked && !el.input.disabled) el.input.focus();
+    if ((!locked || copying) && !el.input.disabled) el.input.focus();
   }
   function applyTheme(dark) {
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
@@ -1081,13 +1123,8 @@ const VERBS = [{"r":1,"i":"être","g":"to be","k":"3","f":[["suis","es","est","s
     el.form.addEventListener("submit", onSubmit);
     el.skip.addEventListener("click", onSkip);
     el.next.addEventListener("click", newQuestion);
-    el.copyInput.addEventListener("input", onCopyInput);
-    el.copyInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); if (!el.next.disabled) newQuestion(); }
-    });
-    ["paste", "drop"].forEach((evt) => el.copyInput.addEventListener(evt, (e) => e.preventDefault()));
-    el.input.addEventListener("focus", () => { lastInput = el.input; });
-    el.copyInput.addEventListener("focus", () => { lastInput = el.copyInput; });
+    el.input.addEventListener("input", onCopyInput);
+    ["paste", "drop"].forEach((evt) => el.input.addEventListener(evt, (e) => { if (copying) e.preventDefault(); }));
 
     document.addEventListener("keydown", (e) => {
       const nothingFocused = !document.activeElement || document.activeElement === document.body;
@@ -1128,7 +1165,7 @@ const VERBS = [{"r":1,"i":"être","g":"to be","k":"3","f":[["suis","es","est","s
       savePrefs();
       el.focusToggle.setAttribute("aria-pressed", String(on));
       window.scrollTo(0, 0);
-      if (!locked && !el.input.disabled) el.input.focus();
+      if ((!locked || copying) && !el.input.disabled) el.input.focus();
     };
     el.focusToggle.addEventListener("click", () => setFocus(!document.body.classList.contains("focus"), true));
     el.focusExit.addEventListener("click", () => setFocus(false, true));
